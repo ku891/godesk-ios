@@ -81,7 +81,7 @@ jobs:
         shell: bash
         run: |
           cd flutter/build/ios/archive
-          VER=$(grep -m1 '^version:' ../../pubspec.yaml | sed 's/version: *//;s/+.*//')
+          VER=$(grep -m1 '^version:' "${GITHUB_WORKSPACE}/flutter/pubspec.yaml" | sed 's/version: *//;s/+.*//')
           mkdir -p Payload
           cp -R Runner.xcarchive/Products/Applications/Runner.app Payload/
           zip -qry "GoDesk-${VER}-ios-arm64-unsigned.ipa" Payload
