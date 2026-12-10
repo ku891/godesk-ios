@@ -1,0 +1,19 @@
+{
+  "version": "1.5.12",
+  "url": "https://godesk.nucifer.net/upgrade/GoDesk-1.5.12-x86_64.exe",
+  "sha256": "4847679d7ee01f7d108a97228de905a4ef90aa847b4ea5ae7dd576721c7cd681",
+  "platforms": {
+    "windows": {
+      "version": "1.5.12",
+      "url": "https://godesk.nucifer.net/upgrade/GoDesk-1.5.12-x86_64.exe",
+      "sha256": "4847679d7ee01f7d108a97228de905a4ef90aa847b4ea5ae7dd576721c7cd681"
+    },
+    "linux": {
+      "version": "1.5.11",
+      "url": "https://godesk.nucifer.net/upgrade/GoDesk-1.5.11-linux-x64.tar.gz",
+      "sha256": "ab7b28b5b68ef2dfe81e3aae394e40d436b259765d4a5c32228a35db6c75f65c",
+      "deb_url": "https://godesk.nucifer.net/upgrade/GoDesk-1.5.11-linux-amd64.deb",
+      "deb_sha256": "2755eccddec03275947b41841fbd268cccccc29714b33e84104cee58d8cb7952"
+    }
+  }
+}

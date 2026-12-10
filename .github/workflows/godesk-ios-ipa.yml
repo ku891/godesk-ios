@@ -1,0 +1,96 @@
+# GoDesk: build an unsigned iOS ipa for sideloading (Sideloadly re-signs it
+# with a free Apple ID). Mirrors the build-rustdesk-ios job of
+# flutter-build.yml: Flutter 3.24.5 + Rust 1.75 + vcpkg arm64-ios.
+name: GoDesk iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+
+env:
+  RUST_VERSION: "1.75"
+  FLUTTER_VERSION: "3.24.5"
+  VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
+
+jobs:
+  build-ios-ipa:
+    name: Build unsigned ipa (arm64)
+    runs-on: macos-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: |
+          brew install nasm yasm
+
+      - name: Install flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: "stable"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Patch flutter
+        run: |
+          cd $(dirname $(dirname $(which flutter)))
+          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        with:
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+          doNotCache: true
+
+      - name: Install vcpkg dependencies (arm64-ios)
+        shell: bash
+        run: |
+          if ! $VCPKG_ROOT/vcpkg \
+            install \
+            --triplet arm64-ios \
+            --x-install-root="$VCPKG_ROOT/installed"; then
+            find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
+              echo "$_1:"
+              echo "======"
+              cat "$_1"
+              echo "======"
+            done
+            exit 1
+          fi
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-apple-ios
+          components: "rustfmt"
+
+      - name: Build rustdesk lib
+        run: cargo build --locked --features flutter,hwcodec --release --target aarch64-apple-ios --lib
+
+      - name: Get Flutter packages (lockfile enforced)
+        working-directory: flutter
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build iOS archive (no codesign)
+        working-directory: flutter
+        run: flutter build ipa --release --no-codesign
+
+      - name: Package unsigned ipa
+        shell: bash
+        run: |
+          cd flutter/build/ios/archive
+          VER=$(grep -m1 '^version:' ../../pubspec.yaml | sed 's/version: *//;s/+.*//')
+          mkdir -p Payload
+          cp -R Runner.xcarchive/Products/Applications/Runner.app Payload/
+          zip -qry "GoDesk-${VER}-ios-arm64-unsigned.ipa" Payload
+          ls -la
+          shasum -a 256 "GoDesk-${VER}-ios-arm64-unsigned.ipa"
+
+      - name: Upload ipa artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: godesk-ios-unsigned-ipa
+          path: flutter/build/ios/archive/*.ipa
+          if-no-files-found: error
